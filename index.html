@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ЛР 6: Вибір оптимальної паралельної форми АВ для векторної ПКС</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app-container">
+    <header>
+        <h1>Лабораторна робота №6</h1>
+        <p>Вибір оптимальної паралельної форми АВ (ЛР №2–4) к у векторній системі (варіант 90: 2 блоки +/-, 1 блок *, 1 блок /)</p>
+    </header>
+
+    <div class="grid-layout">
+        <!-- ЛІВА ПАНЕЛЬ (у стилі ЛР №5) -->
+        <div class="panel">
+            <h2>Введення виразу та параметрів системи</h2>
+            <textarea id="exprInput" placeholder="Введіть арифметичний вираз...">(a-c)*k + (b-c)*t - (a-t)*x</textarea>
+
+            <div class="params-subtitle">Тривалість арифметичних операцій (тактів)</div>
+            <div class="params-grid">
+                <div class="param-box">
+                    <label for="tAdd">Час <code>+</code></label>
+                    <input type="number" id="tAdd" value="1" min="1" max="30">
+                </div>
+                <div class="param-box">
+                    <label for="tSub">Час <code>-</code></label>
+                    <input type="number" id="tSub" value="1" min="1" max="30">
+                </div>
+                <div class="param-box">
+                    <label for="tMul">Час <code>*</code></label>
+                    <input type="number" id="tMul" value="2" min="1" max="30">
+                </div>
+                <div class="param-box">
+                    <label for="tDiv">Час <code>/</code></label>
+                    <input type="number" id="tDiv" value="4" min="1" max="50">
+                </div>
+            </div>
+
+            <div class="params-subtitle">Спільна пам’ять та параметри перебору (0 — вимкнути)</div>
+            <div class="params-grid">
+                <div class="param-box mem-param">
+                    <label for="tRead">Читання <code>R</code></label>
+                    <input type="number" id="tRead" value="1" min="0" max="10">
+                </div>
+                <div class="param-box mem-param">
+                    <label for="tWrite">Запис <code>W</code></label>
+                    <input type="number" id="tWrite" value="1" min="0" max="10">
+                </div>
+                <div class="param-box mem-param">
+                    <label for="banksCount">Банки <code>B</code> (0=∞)</label>
+                    <input type="number" id="banksCount" value="3" min="0" max="8">
+                </div>
+                <div class="param-box">
+                    <label for="maxForms">Ліміт <code>BFS</code></label>
+                    <input type="number" id="maxForms" value="40" min="5" max="80">
+                </div>
+            </div>
+
+            <div class="actions">
+                <button class="btn primary" onclick="runLab6()">Дослідити та обрати оптимум</button>
+                <button class="btn secondary" onclick="clearAll()">Очистити</button>
+            </div>
+
+            <div class="test-sections">
+                <div class="test-group green">
+                    <h3>Тести з ЛР №4 (Дистрибутивні форми)</h3>
+                    <button onclick="loadTest('a*(b+c-1)*d')">Д1</button>
+                    <button onclick="loadTest('(a-c)*(b-k+1)')">Д2</button>
+                    <button onclick="loadTest('(1-d)/(a+b-2)/e')">Д3</button>
+                    <button onclick="loadTest('a-b*(k-t)-(f-g)*(f*5.9-q)-(f+g)/(d+q-w)')">Д4</button>
+                    <button onclick="loadTest('a-b*(k-t+(f-g)*(f*5.9-q)+(w-y*(m-1))/p)-(x-3)*(x+3)/(d+q-w)')">Д5</button>
+                    <button onclick="loadTest('(a-c)*k + (b-c)*t - (a-t)*x')">Приклад ЛР4</button>
+                </div>
+
+                <div class="test-group yellow">
+                    <h3>Тести з ЛР №2, №3 та №5</h3>
+                    <button onclick="loadTest('a/b/c/d/e/f/g/h')">M3 (/)</button>
+                    <button onclick="loadTest('a*(b-4)-2*b*c-c*d-a*c*d/e/f/g-g-h-i-j')">M4 (Пріоритети)</button>
+                    <button onclick="loadTest('A - B*c - L*k*2 + D*t/d*y - H + Q*3 - J*(w-1)/r + P')">К2 (ЛР3)</button>
+                    <button onclick="loadTest('a + b*c + d + e*f*g + h*i + j*(k + L + m*(n-p*q+r) - s*t)')">К4 (ЛР3)</button>
+                    <button onclick="loadTest('((a + b) + (c - d)) + ((e * f) + (g / h))')">Усі 4 блоки</button>
+                </div>
+
+                <div class="test-group red">
+                    <h3>Спрощення / Помилки з ЛР №2</h3>
+                    <button onclick="loadTest('-(-i)/1.0+0-0*k*h+2-4.8/2+1*e/2')">S1</button>
+                    <button onclick="loadTest('a*2/0 + b/(b+b*0-1*b) - 1/(c*2*4.76*(1-2+1))')">S2 (Ділення на 0)</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ПРАВА ПАНЕЛЬ -->
+        <div class="panel">
+            <h2>Результати моделювання та вибору оптимальної форми (n = 4)</h2>
+
+            <div id="errorBox" class="alert error hidden"></div>
+            <div id="successBox" class="alert success hidden"></div>
+
+            <!-- Картки метрик обраної форми (як у ЛР №5) -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <span>Послідовний час (T₁)</span>
+                    <strong id="statT1">-</strong>
+                </div>
+                <div class="stat-card stat-highlight">
+                    <span>Паралельний час (Tₚ)</span>
+                    <strong id="statTp">-</strong>
+                </div>
+                <div class="stat-card">
+                    <span>Прискорення (Kᵧ = T₁/Tₚ)</span>
+                    <strong id="statKy">-</strong>
+                </div>
+                <div class="stat-card">
+                    <span>Ефективність (E = Kᵧ/4)</span>
+                    <strong id="statEff">-</strong>
+                </div>
+            </div>
+
+            <!-- Інформація про активну форму -->
+            <div id="formulaBox" class="formula-box hidden">
+                <div><strong id="selectedTitle">Обрана форма:</strong></div>
+                <div><span>Аналітичний запис (АВ):</span> <code id="cleanFormula"></code></div>
+                <div><span>Дерево паралельної форми:</span> <code id="optFormula"></code></div>
+                <div id="equivLine" class="hidden"><span>Перевірка еквівалентності:</span> <strong id="equivVal"></strong></div>
+            </div>
+
+            <!-- Порівняльна таблиця всіх еквівалентних форм АВ (як у ЛР №4 + метрики ЛР №5) -->
+            <div id="formsSection" class="forms-section hidden">
+                <div class="forms-header">
+                    <h3>Множина еквівалентних форм АВ на векторній ПКС</h3>
+                    <span class="forms-hint">Натисніть на рядок для перегляду діаграми тактів, SVG-дерева та журналу</span>
+                </div>
+                <div class="forms-scroll">
+                    <table class="forms-table">
+                        <thead>
+                        <tr>
+                            <th>№</th>
+                            <th>Джерело / Перетворення</th>
+                            <th>Еквівалентна форма АВ</th>
+                            <th>Оп. (± / * / /)</th>
+                            <th>H</th>
+                            <th>T₁</th>
+                            <th>Tₚ</th>
+                            <th>Kᵧ</th>
+                            <th>E</th>
+                            <th>Оцінка</th>
+                        </tr>
+                        </thead>
+                        <tbody id="formsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Вкладки детального перегляду -->
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('ganttTab', this)">Діаграма тактів</button>
+                <button class="tab-btn" onclick="switchTab('svgTab', this)">Дерево ПФ (SVG)</button>
+                <button class="tab-btn" onclick="switchTab('logTab', this)">Журнал операцій</button>
+            </div>
+
+            <div id="ganttTab" class="tab-content">
+                <div class="legend">
+                    <span class="legend-item"><i class="dot dot-read"></i> R — Читання з пам’яті</span>
+                    <span class="legend-item"><i class="dot dot-exec"></i> Виконання операції</span>
+                    <span class="legend-item"><i class="dot dot-write"></i> W — Запис у пам’ять</span>
+                    <span class="legend-item"><i class="dot dot-wait"></i> Очікування банку пам’яті</span>
+                    <span class="legend-item"><i class="dot dot-idle"></i> Простій</span>
+                </div>
+                <div id="ganttOutput" class="eucalyptus-container"></div>
+            </div>
+
+            <div id="svgTab" class="tab-content hidden">
+                <div class="svg-container">
+                    <svg id="treeSvg"></svg>
+                </div>
+            </div>
+
+            <div id="logTab" class="tab-content hidden">
+                <div class="scroll-box">
+                    <table class="log-table">
+                        <thead>
+                        <tr>
+                            <th>Вузол</th>
+                            <th>Опер.</th>
+                            <th>Вираз</th>
+                            <th>Блок</th>
+                            <th>R (такт)</th>
+                            <th>W (такт)</th>
+                            <th>Всього</th>
+                        </tr>
+                        </thead>
+                        <tbody id="logTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="directedTab" class="tab-content hidden">
+                <div id="directedOutput"></div>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="script.js"></script>
+</body>
+</html>
